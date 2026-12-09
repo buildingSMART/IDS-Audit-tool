@@ -62,8 +62,8 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         runtime: ['8.0.x', '10.0.x']
     env:
-      DOTNET_INSTALL_DIR: ${{ runner.temp }}/sdk
-      NUGET_PACKAGES: ${{ runner.temp }}/tool-nuget
+      DOTNET_INSTALL_DIR: ${{ github.workspace }}/.ci-sdk
+      NUGET_PACKAGES: ${{ github.workspace }}/.ci-tool-nuget
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v7
@@ -95,8 +95,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     env:
-      DOTNET_INSTALL_DIR: ${{ runner.temp }}/sdk
-      NUGET_PACKAGES: ${{ runner.temp }}/package-cache
+      DOTNET_INSTALL_DIR: ${{ github.workspace }}/.ci-sdk
+      NUGET_PACKAGES: ${{ github.workspace }}/.ci-package-cache
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v7
