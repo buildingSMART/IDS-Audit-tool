@@ -42,7 +42,7 @@ dotnet ids-tool audit "path/to/file.ids"
 
 If consuming the NuGet package payload directly without installing it (e.g. in automated build scripts):
 
-- The binary payload inside the `.nupkg` is located at `tools/net8.0/any/ids-tool.dll` (or `ids-tool.exe` on Windows).
+- The `.nupkg` contains `tools/net8.0/any/ids-tool.dll` and `tools/net10.0/any/ids-tool.dll`. Choose the path matching an installed runtime when loading the DLL directly.
 - **NUKE build script example:**
   ```csharp
   private Tool IdsTool => ToolResolver.GetPackageExecutable("ids-tool.CommandLine", "ids-tool.dll");

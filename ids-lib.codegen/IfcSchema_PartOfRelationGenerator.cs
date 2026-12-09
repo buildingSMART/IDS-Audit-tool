@@ -16,9 +16,9 @@ public class IfcSchema_PartOfRelationGenerator
             var sb = new StringBuilder();
 			var module = SchemaHelper.GetFactory(schema);
 			var metaD = ExpressMetaData.GetMetadata(module);
-            foreach (var daRelation in relationNames)
+			foreach (var daRelation in relationNames)
 			{
-				var relationChainNames = daRelation.Split(' ').Reverse().ToArray();
+				var relationChainNames = Enumerable.Reverse(daRelation.Split(' ')).ToArray();
 				GetMultipleRelationChain(metaD, relationChainNames, out var manySide, out var oneSide);
 				// sb.AppendLine($"""                yield return new PartOfRelationInformation("{daRelation}", "{ownerExpressType.Name.ToUpperInvariant()}", "{partExpressType.Name.ToUpperInvariant()}");""");
 				sb.AppendLine($"""                yield return new PartOfRelationInformation("{daRelation}", "{oneSide.ToUpperInvariant()}", "{manySide.ToUpperInvariant()}");""");

@@ -1,0 +1,131 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: Tool runtime compatibility
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TOOL_VERSION: '1.0.125'
+  DOTNET_CLI_UI_LANGUAGE: en-US
+  DOTNET_NOLOGO: true
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        runtime: ['8.0.x', '10.0.x']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Check package version
+        shell: pwsh
+        run: |
+          [xml]$project = Get-Content ids-tool/ids-tool.csproj
+          if ($project.Project.PropertyGroup.Version -ne $env:TOOL_VERSION) { throw 'Update TOOL_VERSION to match the tool project.' }
+      - name: Audit dependencies
+        shell: pwsh
+        run: |
+          $audit = dotnet list ids-tool.sln package --vulnerable --include-transitive 2>&1
+          $audit | ForEach-Object { Write-Host $_ }
+          if ($LASTEXITCODE -ne 0 -or ($audit -join "`n") -match 'has the following vulnerable packages|NU1900|NU1905') {
+            throw 'Dependency vulnerability audit failed or returned vulnerable packages.'
+          }
+      - name: Build
+        run: dotnet build ids-tool.sln -c Release
+      - name: Test matrix framework
+        run: dotnet test ids-tool.sln -c Release --no-build -f ${{ matrix.runtime == '8.0.x' && 'net8.0' || 'net10.0' }}
+      - name: Pack tool
+        run: dotnet pack ids-tool/ids-tool.csproj -c Release -o artifacts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tool-${{ matrix.os }}-${{ matrix.runtime }}
+          path: artifacts/ids-tool.CommandLine.${{ env.TOOL_VERSION }}.nupkg
+          if-no-files-found: error
+
+  runtime-smoke:
+    needs: build
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        runtime: ['8.0.x', '10.0.x']
+    env:
+      DOTNET_INSTALL_DIR: ${{ github.workspace }}/.ci-sdk
+      NUGET_PACKAGES: ${{ github.workspace }}/.ci-tool-nuget
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: tool-${{ matrix.os }}-${{ matrix.runtime }}
+          path: artifacts
+      - name: Set up SDK for tool installation only
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Install tool from artifact
+        shell: pwsh
+        run: |
+          $framework = if ('${{ matrix.runtime }}' -eq '8.0.x') { 'net8.0' } else { 'net10.0' }
+          dotnet tool install --tool-path "$env:RUNNER_TEMP/tool" --source "$env:GITHUB_WORKSPACE/artifacts" ids-tool.CommandLine --version $env:TOOL_VERSION --framework $framework
+          if ($LASTEXITCODE -ne 0) { throw 'Tool installation failed.' }
+      - name: Run with isolated runtime only
+        shell: pwsh
+        run: |
+          . ./.github/scripts/use-isolated-runtime.ps1 -Runtime '${{ matrix.runtime }}'
+          $tool = Join-Path "$env:RUNNER_TEMP/tool" $(if ($IsWindows) { 'ids-tool.exe' } else { 'ids-tool' })
+          & $tool audit testing.shared/ValidFiles/property.ids
+          if ($LASTEXITCODE -ne 0) { throw "Valid audit returned $LASTEXITCODE instead of 0." }
+          & $tool audit testing.shared/InvalidFiles/InvalidEntityNames.ids
+          if ($LASTEXITCODE -ne 16) { throw "Invalid content audit returned $LASTEXITCODE instead of 16." }
+          $global:LASTEXITCODE = 0
+
+  path-loading:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_INSTALL_DIR: ${{ github.workspace }}/.ci-sdk
+      NUGET_PACKAGES: ${{ github.workspace }}/.ci-package-cache
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: tool-ubuntu-latest-10.0.x
+          path: artifacts
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore package into isolated NuGet cache
+        shell: pwsh
+        run: |
+          $project = Join-Path $env:RUNNER_TEMP 'package-download.csproj'
+          @"
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+            <ItemGroup><PackageDownload Include="ids-tool.CommandLine" Version="[$env:TOOL_VERSION]" /></ItemGroup>
+          </Project>
+          "@ | Set-Content $project
+          dotnet restore $project --source "$env:GITHUB_WORKSPACE/artifacts"
+          if ($LASTEXITCODE -ne 0) { throw 'PackageDownload restore failed.' }
+      - name: Run NuGet cache DLL with isolated .NET 10 runtime only
+        shell: pwsh
+        run: |
+          . ./.github/scripts/use-isolated-runtime.ps1 -Runtime '10.0.x'
+          $dotnet = Join-Path $env:DOTNET_ROOT 'dotnet'
+          $tool = Join-Path $env:NUGET_PACKAGES "ids-tool.commandline/$env:TOOL_VERSION/tools/net10.0/any/ids-tool.dll"
+          & $dotnet $tool audit testing.shared/ValidFiles/property.ids
+          if ($LASTEXITCODE -ne 0) { throw "Valid audit returned $LASTEXITCODE instead of 0." }
+          & $dotnet $tool audit testing.shared/InvalidFiles/InvalidEntityNames.ids
+          if ($LASTEXITCODE -ne 16) { throw "Invalid content audit returned $LASTEXITCODE instead of 16." }
+          $global:LASTEXITCODE = 0
