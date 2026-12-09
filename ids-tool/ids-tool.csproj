@@ -1,8 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
 		<OutputType>Exe</OutputType>
-		<!-- when changing framework make sure to update the ids-tool.command.nuspec file to distribute the correct files -->
-		<TargetFrameworks>net8.0</TargetFrameworks>
+		<TargetFrameworks>net8.0;net10.0</TargetFrameworks>
 		<RootNamespace>IdsTool</RootNamespace>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
@@ -13,13 +12,13 @@
 		<Description>A command line tool to audit IDS (Information Delivery Specification) files from buildingSMART.</Description>
 		<PackageIcon>icon.png</PackageIcon>
 		<PackageTags>IDS, buildingSmart</PackageTags>
-		<!-- Github actions are setup so that when this version is bumped the nuget package is uploaded -->
+		<!-- Keep the tool's assembly and file versions aligned with ids-lib. -->
 		<AssemblyVersion>1.0.124</AssemblyVersion>
 		<FileVersion>$(AssemblyVersion)</FileVersion>
-		<Version>$(AssemblyVersion)</Version>
+		<Version>1.0.125</Version>
 		<RepositoryUrl>https://github.com/buildingSMART/IDS-Audit-tool.git</RepositoryUrl>
 		<RepositoryType>git</RepositoryType>
-		<PackageReleaseNotes>Moved to net8.</PackageReleaseNotes>
+		<PackageReleaseNotes>Added .NET 10 support while retaining .NET 8 support.</PackageReleaseNotes>
 		<GenerateDocumentationFile>true</GenerateDocumentationFile>
 		<SourceControlInformationFeatureSupported>true</SourceControlInformationFeatureSupported>
 		
@@ -56,7 +55,6 @@
 	<ItemGroup>
 		<PackageReference Include="CommandLineParser" Version="2.9.1" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Console" Version="8.0.1" />
-		<PackageReference Include="System.IO.Compression.ZipFile" Version="4.3.0" />
 	</ItemGroup>
 
 	<ItemGroup>
