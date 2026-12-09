@@ -50,7 +50,7 @@ public class AuditTests : BuildingSmartRepoFiles
 
 	[Theory]
     [MemberData(nameof(GetIdsRepositoryTestCaseIdsFiles))]
-    public void OmitContentAuditOfDocumentationFilesOk(string developmentIdsFile)
+    public void OmitContentAuditOfDocumentationFilesOk(string developmentIdsFile, AuditLogic logic)
     {
         // why does this throw an exception when we don't #define ManageReadLoopException?
         // should the exception be prevented by the schema validation?
@@ -64,9 +64,10 @@ public class AuditTests : BuildingSmartRepoFiles
             SchemaFiles = new[] { "bsFiles/ids.xsd" }
         };
         var auditResult = LoggerAndAuditHelpers.AuditWithoutExpectations(c, XunitOutputHelper);
-        // hack to provide milder error because we don't have control on the test case generator
-        // Assert.SkipWhen(auditResult != Audit.Status.Ok, "no control over sample folder.");
-        auditResult.Should().Be(Audit.Status.Ok);
+        if ((logic & AuditLogic.ExpectedInvalid) != 0)
+            auditResult.Should().BeOneOf(Audit.Status.Ok, Audit.Status.IdsStructureError);
+        else
+            auditResult.Should().Be(Audit.Status.Ok);
     }
 
     /// <summary>
@@ -76,43 +77,43 @@ public class AuditTests : BuildingSmartRepoFiles
     /// </summary>
     [Theory]
     [MemberData(nameof(GetIdsRepositoryTestCaseIdsFiles))]
-    public void AuditOfDocumentationPassFilesOk(string developmentIdsFile)
+    public void AuditOfDocumentationPassFilesOk(string developmentIdsFile, AuditLogic logic)
     {
         Assert.SkipWhen(developmentIdsFile == string.Empty, "IDS repository folder not available for extra tests.");
         FileInfo f = LoggerAndAuditHelpers.GetAndCheckDocumentationTestCaseFileInfo(developmentIdsFile);
         var c = new BatchAuditOptions()
         {
             InputSource = f.FullName,
+            OmitIdsContentAudit = (logic & AuditLogic.IgnoreContent) != 0,
             OmitIdsContentAuditPattern = @"[\\/]invalid-",
             SchemaFiles = new[] { "bsFiles/ids.xsd" }
         };
         var auditResult = LoggerAndAuditHelpers.AuditWithoutExpectations(c, XunitOutputHelper);
-        // hack to provide milder error because we don't have control on the test case generator
-        // Assert.SkipWhen(auditResult != Audit.Status.Ok, "no control over sample folder.");
-        auditResult.Should().Be(Audit.Status.Ok);
+        if ((logic & AuditLogic.ExpectedInvalid) != 0)
+            auditResult.Should().BeOneOf(Audit.Status.Ok, Audit.Status.IdsStructureError);
+        else
+            auditResult.Should().Be(Audit.Status.Ok);
     }	
 
-	/// <summary>
-	/// this test skips the content evaluation on ids files that are expected to fail, 
-	/// because they could be failing due to invalid content.
-	/// It still checks them for issues at schema level.
-	/// </summary>
 	[Theory]
 	[MemberData(nameof(GetIdsRepositoryTestCaseIdsFiles))]
-	public void AuditOfDocumentationInvalidFilesIsCoherent(string developmentIdsFile)
+	public void AuditOfDocumentationInvalidFilesIsCoherent(string developmentIdsFile, AuditLogic logic)
 	{
 		Assert.SkipWhen(developmentIdsFile == string.Empty, "IDS repository folder not available for extra tests.");
 		FileInfo f = LoggerAndAuditHelpers.GetAndCheckDocumentationTestCaseFileInfo(developmentIdsFile);
 		var c = new BatchAuditOptions()
 		{
 			InputSource = f.FullName,
+			OmitIdsContentAudit = (logic & AuditLogic.IgnoreContent) != 0 && (logic & AuditLogic.ExpectedInvalid) == 0,
 			SchemaFiles = ["bsFiles/ids.xsd"]
 		};
 		var auditResult = LoggerAndAuditHelpers.AuditWithoutExpectations(c, XunitOutputHelper);
-		// hack to provide milder error because we don't have control on the test case generator
-		// Assert.SkipWhen(auditResult != Audit.Status.Ok, "no control over sample folder.");
-        var exp = f.Name.StartsWith("invalid-") ? Audit.Status.IdsContentError : Audit.Status.Ok;
-		auditResult.Should().Be(exp);
+		if ((logic & AuditLogic.ExpectedInvalid) != 0)
+			auditResult.Should().BeOneOf(Audit.Status.IdsStructureError, Audit.Status.IdsContentError, Audit.Status.IdsStructureError | Audit.Status.IdsContentError);
+		else if ((logic & AuditLogic.IgnoreContent) != 0)
+			auditResult.Should().Be(Audit.Status.Ok);
+		else
+			auditResult.Should().Be(f.Name.StartsWith("invalid-") ? Audit.Status.IdsContentError : Audit.Status.Ok);
 	}
 
 	[Theory]

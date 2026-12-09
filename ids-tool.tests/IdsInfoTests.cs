@@ -38,13 +38,13 @@ public class IdsInfoTests : BuildingSmartRepoFiles
 
     [Theory]
     [MemberData(nameof(GetIdsRepositoryTestCaseIdsFiles))]
-    public async Task CanReadIdsTestCases(string idsFile)
+    public async Task CanReadIdsTestCases(string idsFile, AuditLogic logic)
     {
         Assert.SkipWhen(idsFile == string.Empty, "IDS repository folder not available for extra tests.");
         FileInfo f = LoggerAndAuditHelpers.GetAndCheckDocumentationTestCaseFileInfo(idsFile);
         var idsInformation = await IdsXmlHelpers.GetIdsInformationAsync(f);
         idsInformation.Should().NotBeNull();
-        var schemaVersion = idsInformation.Version;
-        schemaVersion.Should().NotBe(IdsVersion.Invalid, $"{f.FullName}, as a documentation case, should have a valid schema version");
+        if ((logic & AuditLogic.ExpectedInvalid) == 0)
+            idsInformation.Version.Should().NotBe(IdsVersion.Invalid, $"{f.FullName}, as a documentation case, should have a valid schema version");
     }
 }

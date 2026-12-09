@@ -19,15 +19,13 @@ namespace idsTool.tests
 		{
 			var files = BuildingSmartRepoFiles.GetIdsRepositoryTestCaseIdsFiles();
 			files.Should().NotBeEmpty();
-			foreach (var file in files)
+			foreach (var (path, logic) in files)
 			{
-				var Frststr = file.First();
-				Frststr.Should().BeOfType<string>();
-				var str = Frststr as string;
-				if (str == "") // repository not found
+				logic.Should().BeOneOf(BuildingSmartRepoFiles.AuditLogic.Default, BuildingSmartRepoFiles.AuditLogic.IgnoreContent | BuildingSmartRepoFiles.AuditLogic.ExpectedInvalid);
+				if (path == "") // repository not found
 					continue;
-				var f = LoggerAndAuditHelpers.GetAndCheckDocumentationTestCaseFileInfo(str!);
-				f.Exists.Should().BeTrue($"{str} is returned from the automation code");
+				var f = LoggerAndAuditHelpers.GetAndCheckDocumentationTestCaseFileInfo(path);
+				f.Exists.Should().BeTrue($"{path} is returned from the automation code");
 			}
 		}
 	}

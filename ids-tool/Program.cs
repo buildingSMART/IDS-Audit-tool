@@ -29,7 +29,7 @@ public partial class Program
             });
         });
         var writer = Console.Out;
-        writer.WriteLine("=== ids-tool - utility tool for buildingSMART IDS files.");
+        writer.WriteLine($"=== ids-tool - utility tool for buildingSMART IDS files - ids-lib {IdsLib.LibraryInformation.AssemblyVersion}.");
         ILogger logger = loggerFactory.CreateLogger<Program>();
         var t = Parser.Default.ParseArguments<BatchAuditOptions, ErrorCodeOptions>(args)
           .MapResult(

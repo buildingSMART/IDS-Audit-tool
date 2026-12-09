@@ -79,13 +79,51 @@ public class BuildingSmartRepoFiles
         var f = new FileInfo(comb);
         return f;
     }
-    
-	public static IEnumerable<object[]> GetIdsRepositoryTestCaseIdsFiles()
-    {
-        // start from current directory and look in relative position for the bs IDS repository
-        var d = new DirectoryInfo(IdsRepositoryTestcasesPath);
-        return GetFilesOrEmpty(d, "*.ids");
-    }
+
+	[Flags]
+	public enum AuditLogic
+	{
+		Default = 0,
+		IgnoreContent = 1,
+		ExpectedInvalid = 2
+	}
+
+	public static IEnumerable<(string File, AuditLogic Logic)> GetIdsRepositoryTestCaseIdsFiles()
+	{
+		return GetIdsTestCaseFilesInDirectory(new DirectoryInfo(IdsRepositoryTestcasesPath));
+	}
+
+	public static IEnumerable<(string File, AuditLogic Logic)> GetIdsTestCaseFilesInDirectory(DirectoryInfo directory)
+	{
+		if (!directory.Exists)
+		{
+			yield return (string.Empty, AuditLogic.Default);
+			yield break;
+		}
+
+		var comparison = Path.DirectorySeparatorChar == '\\' ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+		var invalidFiles = new HashSet<string>(comparison);
+		var validFiles = new HashSet<string>(comparison);
+		var manifest = Path.Combine(directory.FullName, CertificationCases.FileName);
+		if (File.Exists(manifest))
+		{
+			foreach (var item in CertificationCases.Load(manifest).Cases)
+			{
+				var relativePath = item.Ids.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
+				var fullPath = Path.GetFullPath(Path.Combine(directory.FullName, relativePath));
+				if (item.Expected == CertificationOutcome.InvalidIds)
+					invalidFiles.Add(fullPath);
+				else
+					validFiles.Add(fullPath);
+			}
+			if (invalidFiles.Overlaps(validFiles))
+				throw new InvalidDataException("Certification cases contain conflicting validity expectations for an IDS file.");
+		}
+
+		foreach (var file in directory.GetFiles("*.ids", SearchOption.AllDirectories))
+			yield return (file.FullName.Substring(directory.FullName.Length),
+				invalidFiles.Contains(file.FullName) ? AuditLogic.IgnoreContent | AuditLogic.ExpectedInvalid : AuditLogic.Default);
+	}
 
 	public static IEnumerable<object[]> GetIdsRepositoryTestCaseIfcFiles()
 	{
