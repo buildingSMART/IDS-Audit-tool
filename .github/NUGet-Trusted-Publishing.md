@@ -22,7 +22,8 @@ to `buildingSMART/IDS-Audit-tool` in its copy of `.github/workflows/build.yaml`.
 | NuGet policy repository name | `IDS-Audit-tool` | `IDS-Audit-tool` |
 | NuGet policy workflow file | `build.yaml` | `build.yaml` |
 | GitHub environment and NuGet policy environment | `nuget` | `nuget` |
-| NuGet policy owner and workflow login user | `buildingSMART` | `buildingSMART` |
+| NuGet policy owner | `buildingSMART` | `buildingSMART` |
+| GitHub environment variable `NUGET_USER` | NuGet username of the policy creator | NuGet username of the policy creator |
 
 Create a separate NuGet policy for each repository that should be trusted. A
 policy for the fork grants that repository permission to publish the scoped
@@ -37,11 +38,14 @@ In the chosen repository:
 1. Ensure `.github/workflows/build.yaml` contains the workflow changes and that
    **both** repository checks match the chosen repository as described above.
    The publish job uses `environment: nuget`, `id-token: write`, and
-   `NuGet/login@v1` with `user: buildingSMART`.
+   `NuGet/login@v1` with the `NUGET_USER` environment variable.
 2. Under **Settings > Environments**, create an environment named `nuget`.
    Configure its deployment branch policy to permit only `main`. If available,
    add required reviewers to approve publishing jobs. Check that the selected
    protection rules are supported by the repository's GitHub plan and visibility.
+   Under the environment's **Variables**, add `NUGET_USER` with the NuGet.org
+   username of the individual who created the policy, not the organization name
+   or an email address. Configure this after choosing or creating the policy.
 3. Protect `main` and changes to `.github/workflows/build.yaml`, for example with
    required pull request reviews and an appropriate branch protection rule or
    ruleset. Environment protection complements but does not replace workflow and
@@ -72,9 +76,12 @@ In the chosen repository:
    owned by an organization can also become inactive if its creator is no
    longer an active member.
 
-The workflow's `NuGet/login` user must match the policy owner. If a different
-NuGet owner is intentionally chosen, update the workflow login user and ensure
-that owner has the appropriate rights to both packages.
+The workflow's `NuGet/login` user must be the individual NuGet username of the
+policy creator, even when `buildingSMART` is the policy owner. Set `NUGET_USER`
+in the GitHub `nuget` environment to that username. If the policy creator is
+unknown, check the NuGet policy details or ask an administrator; do not assume
+it is the repository owner. If the creator leaves the organization, NuGet may
+inactivate the policy; coordinate a replacement policy and update `NUGET_USER`.
 
 ## Verify
 
@@ -91,9 +98,11 @@ that owner has the appropriate rights to both packages.
    overwritten.
 
 If the publish job is skipped, check the repository and branch conditions. If
-login fails, check policy ownership, repository, workflow filename, environment,
-policy status, and the job's `id-token: write` permission. If the push is
-rejected, check the policy scopes, package ownership, and package version.
+login fails with HTTP 401 or no matching trust policy, verify that `NUGET_USER`
+is the policy creator's NuGet username and check the policy's repository,
+workflow filename, environment, and status. Also check the job's `id-token:
+write` permission. If the push is rejected, check the policy scopes, package
+ownership, and package version.
 
 References: [NuGet trusted publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing),
 [NuGet/login](https://github.com/NuGet/login), and

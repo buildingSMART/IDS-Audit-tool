@@ -61,11 +61,19 @@ jobs:
       with:
         name: nuget-packages
         path: artifacts
+    - name: Check NuGet policy creator
+      shell: pwsh
+      env:
+        NUGET_USER: ${{ vars.NUGET_USER }}
+      run: |
+        if ([string]::IsNullOrWhiteSpace($env:NUGET_USER)) {
+          throw 'Set the nuget environment variable NUGET_USER to the NuGet username of the trusted publishing policy creator.'
+        }
     - name: NuGet login
       id: login
       uses: NuGet/login@v1
       with:
-        user: buildingSMART
+        user: ${{ vars.NUGET_USER }}
     - name: Push packages
       shell: pwsh
       env:
